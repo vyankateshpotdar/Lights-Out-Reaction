@@ -1,0 +1,773 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no" />
+  <title>Lights Out — Reaction Test</title>
+  <style>
+    :root {
+      --bg: #0b0d12;
+      --panel: #141823;
+      --gantry: #1c212e;
+      --gantry-border: #2c3347;
+      --light-off: #271519;
+      --light-on: #ff2626;
+      --text: #f5f7fa;
+      --muted: #8b94a7;
+      --go: #22c55e;
+      --warn: #f59e0b;
+      --accent: #38bdf8;
+      --gold: #fbbf24;
+    }
+
+    * {
+      box-sizing: border-box;
+      user-select: none;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      background: radial-gradient(circle at 50% 18%, #171c28 0%, var(--bg) 72%);
+      color: var(--text);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      overflow-x: hidden;
+    }
+
+    body.flash-go {
+      animation: flashGo 0.28s ease-out;
+    }
+
+    body.flash-pb {
+      animation: flashPb 0.45s ease-out;
+    }
+
+    @keyframes flashGo {
+      0% { background: radial-gradient(circle at 50% 25%, rgba(34, 197, 94, 0.25) 0%, var(--bg) 72%); }
+      100% { background: radial-gradient(circle at 50% 18%, #171c28 0%, var(--bg) 72%); }
+    }
+
+    @keyframes flashPb {
+      0% { background: radial-gradient(circle at 50% 25%, rgba(251, 191, 36, 0.28) 0%, var(--bg) 72%); }
+      100% { background: radial-gradient(circle at 50% 18%, #171c28 0%, var(--bg) 72%); }
+    }
+
+    .arena {
+      min-height: 100%;
+      width: 100%;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: space-between;
+      padding: 20px 16px 24px;
+      gap: 16px;
+      cursor: pointer;
+    }
+
+    .top-bar {
+      width: 100%;
+      max-width: 720px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    .badge {
+      font-size: 12px;
+      font-weight: 800;
+      letter-spacing: 0.14em;
+      text-transform: uppercase;
+      color: var(--muted);
+    }
+
+    .controls {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .pill-btn {
+      background: var(--panel);
+      border: 1px solid var(--gantry-border);
+      color: var(--text);
+      border-radius: 999px;
+      padding: 6px 12px;
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: border-color 0.15s ease, transform 0.1s ease;
+    }
+
+    .pill-btn:hover {
+      border-color: #4b5573;
+    }
+
+    .pill-btn:active {
+      transform: scale(0.97);
+    }
+
+    .pill-btn.primary {
+      background: rgba(56, 189, 248, 0.14);
+      border-color: rgba(56, 189, 248, 0.45);
+      color: #bae6fd;
+    }
+
+    .gantry-wrap {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 20px;
+      width: 100%;
+      max-width: 720px;
+    }
+
+    .gantry {
+      display: grid;
+      grid-template-columns: repeat(5, 1fr);
+      gap: clamp(10px, 2.5vw, 22px);
+      padding: clamp(14px, 2.8vw, 24px);
+      background: linear-gradient(180deg, #222838 0%, var(--gantry) 100%);
+      border: 2px solid var(--gantry-border);
+      border-radius: 20px;
+      box-shadow: 0 24px 60px rgba(0, 0, 0, 0.55), inset 0 1px 0 rgba(255, 255, 255, 0.06);
+    }
+
+    .pod {
+      width: clamp(44px, 11vw, 84px);
+      height: clamp(44px, 11vw, 84px);
+      border-radius: 50%;
+      background: #0e1118;
+      padding: 6px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      box-shadow: inset 0 4px 10px rgba(0, 0, 0, 0.8);
+    }
+
+    .light {
+      width: 100%;
+      height: 100%;
+      border-radius: 50%;
+      background: radial-gradient(circle at 35% 35%, #461c22, var(--light-off) 70%);
+      transition: background 0.04s ease, box-shadow 0.04s ease;
+    }
+
+    .light.on {
+      background: radial-gradient(circle at 35% 35%, #ff9b9b, var(--light-on) 45%, #a30000 100%);
+      box-shadow: 0 0 24px rgba(255, 38, 38, 0.9), 0 0 56px rgba(255, 38, 38, 0.5);
+    }
+
+    .readout {
+      text-align: center;
+      min-height: 148px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+    }
+
+    .title {
+      font-size: clamp(22px, 4.5vw, 34px);
+      font-weight: 900;
+      font-style: italic;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+    }
+
+    .title.go { color: var(--go); }
+    .title.false-start { color: var(--warn); }
+
+    .time {
+      font-size: clamp(44px, 10vw, 76px);
+      font-weight: 900;
+      font-variant-numeric: tabular-nums;
+      line-height: 1.02;
+      letter-spacing: -0.02em;
+    }
+
+    .rating {
+      font-size: clamp(14px, 2.8vw, 19px);
+      font-weight: 800;
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+      color: var(--accent);
+      min-height: 24px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .pb-tag {
+      background: rgba(251, 191, 36, 0.16);
+      border: 1px solid rgba(251, 191, 36, 0.5);
+      color: var(--gold);
+      font-size: 11px;
+      padding: 2px 8px;
+      border-radius: 999px;
+      letter-spacing: 0.08em;
+    }
+
+    .stats-strip {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 10px;
+      width: 100%;
+      max-width: 520px;
+    }
+
+    .stat-card {
+      background: rgba(20, 24, 35, 0.85);
+      border: 1px solid var(--gantry-border);
+      border-radius: 12px;
+      padding: 10px 12px;
+      text-align: center;
+    }
+
+    .stat-label {
+      font-size: 10px;
+      font-weight: 700;
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+      color: var(--muted);
+      margin-bottom: 4px;
+    }
+
+    .stat-val {
+      font-size: 18px;
+      font-weight: 800;
+      font-variant-numeric: tabular-nums;
+      color: var(--text);
+    }
+
+    .stat-val.streak-hot {
+      color: var(--gold);
+    }
+
+    .hint {
+      font-size: 13px;
+      color: var(--muted);
+      letter-spacing: 0.04em;
+      text-align: center;
+    }
+
+    .leaderboard-card {
+      width: 100%;
+      max-width: 520px;
+      background: rgba(20, 24, 35, 0.9);
+      border: 1px solid var(--gantry-border);
+      border-radius: 16px;
+      padding: 14px 16px;
+      cursor: default;
+    }
+
+    .lb-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      margin-bottom: 10px;
+    }
+
+    .lb-title {
+      font-size: 12px;
+      font-weight: 800;
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+      color: var(--text);
+    }
+
+    .lb-list {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      max-height: 156px;
+      overflow-y: auto;
+    }
+
+    .lb-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 7px 10px;
+      border-radius: 10px;
+      background: rgba(11, 13, 18, 0.55);
+      border: 1px solid transparent;
+      font-size: 13px;
+    }
+
+    .lb-row.you {
+      border-color: rgba(56, 189, 248, 0.35);
+      background: rgba(56, 189, 248, 0.08);
+    }
+
+    .lb-left {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-weight: 600;
+    }
+
+    .lb-pos {
+      font-size: 11px;
+      font-weight: 800;
+      width: 24px;
+      color: var(--muted);
+    }
+
+    .lb-pos.p1 { color: var(--gold); }
+    .lb-pos.p2 { color: #cbd5e1; }
+    .lb-pos.p3 { color: #d97706; }
+
+    .lb-score {
+      font-weight: 800;
+      font-variant-numeric: tabular-nums;
+      color: var(--text);
+    }
+
+    .lb-add {
+      display: flex;
+      gap: 6px;
+      margin-top: 10px;
+      padding-top: 10px;
+      border-top: 1px solid rgba(44, 51, 71, 0.6);
+    }
+
+    .lb-input {
+      background: #0b0d12;
+      border: 1px solid var(--gantry-border);
+      color: var(--text);
+      border-radius: 8px;
+      padding: 6px 10px;
+      font-size: 12px;
+      outline: none;
+      user-select: text;
+    }
+
+    .lb-input:focus {
+      border-color: var(--accent);
+    }
+
+    .lb-input.name { flex: 1; min-width: 0; }
+    .lb-input.ms { width: 82px; }
+
+    .toast {
+      position: fixed;
+      bottom: 18px;
+      left: 50%;
+      transform: translateX(-50%) translateY(20px);
+      background: #1e293b;
+      border: 1px solid var(--accent);
+      color: var(--text);
+      padding: 8px 16px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 600;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.2s ease, transform 0.2s ease;
+    }
+
+    .toast.show {
+      opacity: 1;
+      transform: translateX(-50%) translateY(0);
+    }
+  </style>
+</head>
+<body>
+  <main class="arena" id="arena">
+    <div class="top-bar">
+      <span class="badge">Lights Out Reaction</span>
+      <div class="controls" id="controls">
+        <button class="pill-btn primary" id="shareBtn" type="button">Challenge Friends</button>
+        <button class="pill-btn" id="soundBtn" type="button">Sound: ON</button>
+      </div>
+    </div>
+
+    <section class="gantry-wrap">
+      <div class="gantry" aria-label="5 Red Starting Lights">
+        <div class="pod"><div class="light" id="light0"></div></div>
+        <div class="pod"><div class="light" id="light1"></div></div>
+        <div class="pod"><div class="light" id="light2"></div></div>
+        <div class="pod"><div class="light" id="light3"></div></div>
+        <div class="pod"><div class="light" id="light4"></div></div>
+      </div>
+
+      <div class="readout">
+        <div class="title" id="titleText">LIGHTS OUT TEST</div>
+        <div class="time" id="timeText"></div>
+        <div class="rating" id="ratingText"></div>
+      </div>
+
+      <div class="stats-strip">
+        <div class="stat-card">
+          <div class="stat-label">Best</div>
+          <div class="stat-val" id="bestText">--</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-label">Avg (Last 5)</div>
+          <div class="stat-val" id="avgText">--</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-label">Sub-250 Streak</div>
+          <div class="stat-val" id="streakText">0</div>
+        </div>
+      </div>
+
+      <div class="hint" id="hintText">CLICK, TAP, or PRESS SPACE to start</div>
+    </section>
+
+    <section class="leaderboard-card" id="leaderboardCard">
+      <div class="lb-header">
+        <span class="lb-title">Friends Best Grid</span>
+        <button class="pill-btn" id="editNameBtn" type="button">Driver: You</button>
+      </div>
+      <div class="lb-list" id="lbList"></div>
+      <form class="lb-add" id="addFriendForm">
+        <input class="lb-input name" id="friendNameInput" type="text" maxlength="16" placeholder="Friend name" required />
+        <input class="lb-input ms" id="friendMsInput" type="number" min="80" max="2000" placeholder="ms" required />
+        <button class="pill-btn" type="submit">+ Add</button>
+      </form>
+    </section>
+  </main>
+
+  <div class="toast" id="toast"></div>
+
+  <script>
+    const STATE = { IDLE: 0, LIGHTS: 1, HOLD: 2, GO: 3, RESULT: 4 };
+    const LIGHT_INTERVAL_MS = 800;
+    const MIN_HOLD_MS = 500;
+    const MAX_HOLD_MS = 3000;
+    const STORE_BEST = "lights_best_ms";
+    const STORE_HISTORY = "lights_history_ms";
+    const STORE_STREAK = "lights_streak";
+    const STORE_DRIVER = "lights_driver_name";
+    const STORE_FRIENDS = "lights_friends_lb";
+
+    const lights = [0, 1, 2, 3, 4].map((i) => document.getElementById("light" + i));
+    const titleEl = document.getElementById("titleText");
+    const timeEl = document.getElementById("timeText");
+    const ratingEl = document.getElementById("ratingText");
+    const bestEl = document.getElementById("bestText");
+    const avgEl = document.getElementById("avgText");
+    const streakEl = document.getElementById("streakText");
+    const hintEl = document.getElementById("hintText");
+    const arenaEl = document.getElementById("arena");
+    const soundBtn = document.getElementById("soundBtn");
+    const shareBtn = document.getElementById("shareBtn");
+    const editNameBtn = document.getElementById("editNameBtn");
+    const lbListEl = document.getElementById("lbList");
+    const addFriendForm = document.getElementById("addFriendForm");
+    const friendNameInput = document.getElementById("friendNameInput");
+    const friendMsInput = document.getElementById("friendMsInput");
+    const toastEl = document.getElementById("toast");
+
+    let state = STATE.IDLE;
+    let stateStart = 0;
+    let holdDuration = 0;
+    let goTime = 0;
+    let lastInput = -1000;
+    let litCount = 0;
+    let soundEnabled = true;
+    let audioCtx = null;
+
+    let best = Number(localStorage.getItem(STORE_BEST)) || 0;
+    let history = JSON.parse(localStorage.getItem(STORE_HISTORY) || "[]");
+    let streak = Number(localStorage.getItem(STORE_STREAK)) || 0;
+    let driverName = localStorage.getItem(STORE_DRIVER) || "You";
+    let friends = JSON.parse(localStorage.getItem(STORE_FRIENDS) || "[]");
+
+    // Ingest challenge link (?n=Alex&t=192)
+    (function checkChallengeParam() {
+      const params = new URLSearchParams(window.location.search);
+      const cname = params.get("n");
+      const cms = Number(params.get("t"));
+      if (cname && cms >= 80 && cms <= 2000) {
+        upsertFriend(cname.slice(0, 16), Math.round(cms));
+        showToast(`Challenge loaded: beat ${cname}'s ${Math.round(cms)} ms!`);
+        window.history.replaceState({}, "", window.location.pathname);
+      }
+    })();
+
+    function showToast(msg) {
+      toastEl.textContent = msg;
+      toastEl.classList.add("show");
+      setTimeout(() => toastEl.classList.remove("show"), 2600);
+    }
+
+    function upsertFriend(name, ms) {
+      const clean = name.trim();
+      if (!clean) return;
+      const existing = friends.find((f) => f.name.toLowerCase() === clean.toLowerCase());
+      if (existing) {
+        if (ms < existing.ms) existing.ms = ms;
+      } else {
+        friends.push({ name: clean, ms });
+      }
+      localStorage.setItem(STORE_FRIENDS, JSON.stringify(friends));
+      renderLeaderboard();
+    }
+
+    function renderLeaderboard() {
+      editNameBtn.textContent = `Driver: ${driverName}`;
+      const entries = friends.map((f) => ({ ...f, isYou: false }));
+      if (best > 0) {
+        entries.push({ name: driverName, ms: Math.round(best), isYou: true });
+      }
+      entries.sort((a, b) => a.ms - b.ms);
+
+      if (entries.length === 0) {
+        lbListEl.innerHTML = `<div class="lb-row"><span class="lb-left"><span class="lb-pos">--</span>Set a time or add a friend to start the grid!</span></div>`;
+        return;
+      }
+
+      lbListEl.innerHTML = entries
+        .map((entry, idx) => {
+          const posClass = idx === 0 ? "p1" : idx === 1 ? "p2" : idx === 2 ? "p3" : "";
+          const rowClass = entry.isYou ? "lb-row you" : "lb-row";
+          const tag = entry.isYou ? " (You)" : "";
+          return `
+            <div class="${rowClass}">
+              <span class="lb-left">
+                <span class="lb-pos ${posClass}">P${idx + 1}</span>
+                <span>${escapeHtml(entry.name)}${tag}</span>
+              </span>
+              <span class="lb-score">${entry.ms} ms</span>
+            </div>
+          `;
+        })
+        .join("");
+    }
+
+    function escapeHtml(str) {
+      return str.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+    }
+
+    function beep(freq, durationSec, type = "sine", gainVal = 0.12) {
+      if (!soundEnabled) return;
+      try {
+        if (!audioCtx) {
+          audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+        }
+        if (audioCtx.state === "suspended") audioCtx.resume();
+        const osc = audioCtx.createOscillator();
+        const gain = audioCtx.createGain();
+        osc.type = type;
+        osc.frequency.value = freq;
+        gain.gain.setValueAtTime(gainVal, audioCtx.currentTime);
+        gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + durationSec);
+        osc.connect(gain);
+        gain.connect(audioCtx.destination);
+        osc.start();
+        osc.stop(audioCtx.currentTime + durationSec);
+      } catch (_) {}
+    }
+
+    function setLights(count) {
+      if (count > litCount && count > 0) {
+        // Rising pitch per light to build tension
+        beep(360 + count * 45, 0.08);
+      }
+      litCount = count;
+      lights.forEach((el, idx) => el.classList.toggle("on", idx < count));
+    }
+
+    function updateStatsUI() {
+      bestEl.textContent = best > 0 ? `${Math.round(best)} ms` : "--";
+      if (history.length > 0) {
+        const avg = history.reduce((a, b) => a + b, 0) / history.length;
+        avgEl.textContent = `${Math.round(avg)} ms`;
+      } else {
+        avgEl.textContent = "--";
+      }
+      streakEl.textContent = streak >= 2 ? `${streak}x` : String(streak);
+      streakEl.classList.toggle("streak-hot", streak >= 2);
+    }
+
+    function rate(ms) {
+      if (ms < 200) return "POLE POSITION!";
+      if (ms < 250) return "PRO RACER";
+      if (ms < 300) return "GOOD START";
+      if (ms < 400) return "AVERAGE";
+      return "TOO SLOW";
+    }
+
+    function toIdle() {
+      state = STATE.IDLE;
+      setLights(0);
+      titleEl.className = "title";
+      titleEl.textContent = "LIGHTS OUT TEST";
+      timeEl.textContent = "";
+      ratingEl.innerHTML = "";
+      hintEl.textContent = "CLICK, TAP, or PRESS SPACE to start";
+      updateStatsUI();
+      renderLeaderboard();
+    }
+
+    function startRound() {
+      state = STATE.LIGHTS;
+      stateStart = performance.now();
+      setLights(0);
+      titleEl.className = "title";
+      titleEl.textContent = "GET READY";
+      timeEl.textContent = "";
+      ratingEl.innerHTML = "";
+      hintEl.textContent = "Wait for lights out...";
+      holdDuration = MIN_HOLD_MS + Math.random() * (MAX_HOLD_MS - MIN_HOLD_MS);
+    }
+
+    function falseStart() {
+      state = STATE.RESULT;
+      setLights(0);
+      streak = 0;
+      localStorage.setItem(STORE_STREAK, "0");
+      beep(170, 0.25, "sawtooth", 0.14);
+      titleEl.className = "title false-start";
+      titleEl.textContent = "FALSE START!";
+      timeEl.textContent = "JUMP START";
+      ratingEl.textContent = "Streak reset";
+      hintEl.textContent = "CLICK or PRESS SPACE to try again";
+      updateStatsUI();
+    }
+
+    function recordReaction() {
+      const ms = performance.now() - goTime;
+      const rounded = Math.round(ms);
+      state = STATE.RESULT;
+      titleEl.className = "title";
+      titleEl.textContent = "LIGHTS OUT!";
+      timeEl.textContent = `${rounded} ms`;
+
+      const isPB = best === 0 || ms < best;
+      if (isPB) {
+        best = ms;
+        localStorage.setItem(STORE_BEST, String(best));
+        document.body.classList.remove("flash-pb");
+        void document.body.offsetWidth;
+        document.body.classList.add("flash-pb");
+        beep(988, 0.12);
+        setTimeout(() => beep(1318, 0.18), 90);
+      }
+
+      if (ms < 250) {
+        streak += 1;
+      } else {
+        streak = 0;
+      }
+      localStorage.setItem(STORE_STREAK, String(streak));
+
+      history.push(rounded);
+      if (history.length > 5) history.shift();
+      localStorage.setItem(STORE_HISTORY, JSON.stringify(history));
+
+      ratingEl.innerHTML = `${rate(ms)}${isPB ? ' <span class="pb-tag">NEW PB</span>' : ""}`;
+      hintEl.textContent = "CLICK or PRESS SPACE for instant rematch";
+      updateStatsUI();
+      renderLeaderboard();
+    }
+
+    function onInput() {
+      const now = performance.now();
+      if (now - lastInput < 250) return;
+      lastInput = now;
+
+      if (state === STATE.IDLE || state === STATE.RESULT) {
+        startRound();
+      } else if (state === STATE.LIGHTS || state === STATE.HOLD) {
+        falseStart();
+      } else if (state === STATE.GO) {
+        recordReaction();
+      }
+    }
+
+    function tick() {
+      const t = performance.now() - stateStart;
+      if (state === STATE.LIGHTS) {
+        const n = lights.length;
+        const lit = Math.min(n, Math.floor(t / LIGHT_INTERVAL_MS) + 1);
+        setLights(lit);
+        if (lit >= n && t >= n * LIGHT_INTERVAL_MS) {
+          state = STATE.HOLD;
+          stateStart = performance.now();
+        }
+      } else if (state === STATE.HOLD) {
+        if (t >= holdDuration) {
+          state = STATE.GO;
+          setLights(0);
+          goTime = performance.now();
+          document.body.classList.remove("flash-go");
+          void document.body.offsetWidth;
+          document.body.classList.add("flash-go");
+          beep(880, 0.14);
+          titleEl.className = "title go";
+          titleEl.textContent = "GO!";
+          hintEl.textContent = "REACT NOW!";
+        }
+      }
+      requestAnimationFrame(tick);
+    }
+
+    // Prevent UI controls & leaderboard interactions from triggering game input
+    document.getElementById("controls").addEventListener("pointerdown", (e) => e.stopPropagation());
+    document.getElementById("leaderboardCard").addEventListener("pointerdown", (e) => e.stopPropagation());
+
+    soundBtn.addEventListener("click", () => {
+      soundEnabled = !soundEnabled;
+      soundBtn.textContent = soundEnabled ? "Sound: ON" : "Sound: OFF";
+    });
+
+    editNameBtn.addEventListener("click", () => {
+      const next = prompt("Enter your driver name:", driverName);
+      if (next && next.trim()) {
+        driverName = next.trim().slice(0, 16);
+        localStorage.setItem(STORE_DRIVER, driverName);
+        renderLeaderboard();
+      }
+    });
+
+    shareBtn.addEventListener("click", async () => {
+      if (best <= 0) {
+        showToast("Set a reaction time first, then challenge friends!");
+        return;
+      }
+      const url = new URL(window.location.href);
+      url.searchParams.set("n", driverName);
+      url.searchParams.set("t", String(Math.round(best)));
+      try {
+        await navigator.clipboard.writeText(url.toString());
+        showToast("Challenge link copied! Send it to friends.");
+      } catch (_) {
+        showToast(`Share: ?n=${encodeURIComponent(driverName)}&t=${Math.round(best)}`);
+      }
+    });
+
+    addFriendForm.addEventListener("submit", (e) => {
+      e.preventDefault();
+      const name = friendNameInput.value;
+      const ms = Number(friendMsInput.value);
+      if (name.trim() && ms >= 80 && ms <= 2000) {
+        upsertFriend(name, Math.round(ms));
+        friendNameInput.value = "";
+        friendMsInput.value = "";
+      }
+    });
+
+    arenaEl.addEventListener("pointerdown", onInput);
+    window.addEventListener("keydown", (e) => {
+      if (document.activeElement && document.activeElement.tagName === "INPUT") return;
+      if (e.code === "Space" || e.code === "Enter") {
+        e.preventDefault();
+        onInput();
+      }
+    });
+
+    toIdle();
+    requestAnimationFrame(tick);
+  </script>
+</body>
+</html>
